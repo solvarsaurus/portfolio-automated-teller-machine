@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.jpg" alt="Logo: the letter S with an ESP32 board, wires and an SSD" width="180">
+</p>
+
 <h1 align="center">Cat Bank ATM</h1>
 
 <p align="center">
@@ -35,16 +39,50 @@ cobc -x -free ATM.cob -o atm
 
 ## How it works
 
-1. **Idle screen.** Press Enter to start. Type exactly `9` to shut the system down (this is the operator's shutdown; customers cannot shut down from the menu).
-2. **Login.** Enter exactly 5 digits for the account and exactly 4 digits for the PIN. A wrong account and a wrong PIN give the same message, so the screen does not reveal which accounts exist. After 3 failed logins in a row the ATM prints `ATM LOCKED` and shuts down; restart it to use it again.
-3. **Menu.**
+```mermaid
+flowchart TD
+  Start([Start]) --> Init["INIT-DB: load 3 accounts"]
+  Init --> DB[("ACCOUNT-DB table, in memory")]
+  Init --> Nine
+  subgraph Idle["Idle screen"]
+    Nine{"Input is exactly 9?"}
+  end
+  Nine -- yes --> Off(["SYSTEM POWERING DOWN"])
+  Nine -- no --> Acct
+  subgraph Login["Login"]
+    Acct{"Account is 5 digits?"} -- yes --> Pin{"PIN is 4 digits?"}
+    Pin -- yes --> Match{"Account and PIN match?"}
+    Match -- no --> Third{"3rd failure in a row?"}
+  end
+  Acct -- no --> Nine
+  Pin -- no --> Nine
+  Third -- no --> Nine
+  Third -- yes --> Lock["ATM LOCKED"] --> Off
+  DB -.-> Match
+  Match -- yes --> Menu
+  subgraph Session["Menu, logged in"]
+    Menu{"Menu key?"}
+    Menu -- 1 --> Bal["Show balance"]
+    Menu -- 2 --> Dep["Read amount, deposit if under the limit"]
+    Menu -- 3 --> Wd["Read amount, withdraw if funds allow"]
+    Menu -- other --> Bad["INVALID SELECTION"]
+    Bal & Dep & Wd & Bad --> Menu
+    Menu -- 4 --> Out["Log out, clear session"]
+  end
+  Dep & Wd -.-> DB
+  Out --> Nine
+```
 
-   | Key | Action |
-   |-----|--------|
-   | 1 | Balance inquiry |
-   | 2 | Deposit funds |
-   | 3 | Withdraw funds (refused if the balance is too low) |
-   | 4 | Log out, eject the card and clear the session |
+- **Idle screen.** Press Enter to start. Type exactly `9` to shut the system down (this is the operator's shutdown; customers cannot shut down from the menu).
+- **Login.** A wrong account and a wrong PIN give the same message, so the screen does not reveal which accounts exist. After 3 failed logins in a row the ATM prints `ATM LOCKED` and shuts down; restart it to use it again.
+- **Menu.**
+
+  | Key | Action |
+  |-----|--------|
+  | 1 | Balance inquiry |
+  | 2 | Deposit funds |
+  | 3 | Withdraw funds (refused if the balance is too low) |
+  | 4 | Log out, eject the card and clear the session |
 
 Amounts accept `100`, `100.5` or `100.00`. Zero, negative, non-numeric input and more than 2 decimal places of value are refused with `INVALID AMOUNT.`. A deposit that would take the balance above $9,999,999.99 is refused with `AMOUNT EXCEEDS ACCOUNT LIMIT.` and the balance stays the same.
 
