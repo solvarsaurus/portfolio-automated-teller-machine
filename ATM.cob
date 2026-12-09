@@ -61,7 +61,7 @@
                    
                    *> IF LOGIN SUCCESSFUL, SHOW MENU
                    IF LOGGED-IN
-                       PERFORM UNTIL LOGGED-OUT OR SYSTEM-SHUTDOWN
+                       PERFORM UNTIL LOGGED-OUT
                            PERFORM MAIN-MENU
                        END-PERFORM
                    END-IF
